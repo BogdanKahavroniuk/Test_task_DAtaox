@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: autoria
+      POSTGRES_USER: autoria
+      POSTGRES_PASSWORD: autoria
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  app:
+    build: .
+    env_file: .env
+    depends_on:
+      - db
+    volumes:
+      - ./dumps:/app/dumps
+    restart: unless-stopped
+
+volumes:
+  pgdata:
