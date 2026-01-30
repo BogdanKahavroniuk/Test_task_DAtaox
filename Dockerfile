@@ -2,7 +2,12 @@ FROM mcr.microsoft.com/playwright/python:v1.49.1-jammy
 
 WORKDIR /app
 
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=Europe/Kyiv
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    tzdata \
     postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 

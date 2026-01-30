@@ -1,32 +1,36 @@
+
+
+#  **Застосунок для періодичного скрапінгу платформи AutoRia**
+
 # Cтруктура  кодової бази :
 
 ├── app/
-│   ├── __init__.py
+│   ├── init.py
 │   │
-│   ├── main.py                 # entrypoint, запуск scheduler
-│   ├── config.py               # .env налаштування
-│   ├── logging.py              # setup_logging + get_log decorator
+│   ├── main.py           
+│   ├── config.py
+│   ├── logging.py
 │   │
-│   ├── db.py                   # SQLAlchemy async engine/session
-│   ├── models.py               # ORM модель Car
-│   ├── repository.py           # upsert_car (ON CONFLICT)
+│   ├── db.py
+│   ├── models.py
+│   ├── repository.py
 │   │
-│   ├── scheduler.py            # APScheduler jobs (scrape, dump, cleanup)
+│   ├── scheduler.py
 │   │
 │   ├── databroker/
-│   │   ├── __init__.py
-│   │   ├── base.py             # DataBroker ABC + CarParser protocol
-│   │   └── postgres.py         # PostgresDataBroker implementation
+│   │   ├── init.py
+│   │   ├── base.py
+│   │   └── postgres.py
 │   │
 │   ├── scraper/
-│   │   ├── __init__.py
-│   │   ├── listing.py          # збір URL оголошень (httpx + selectolax)
-│   │   ├── detail.py           # Playwright-скрапінг карточки авто
-│   │   ├── parse.py            # парсинг/нормалізація полів
-│   │   └── parser.py           # AutoRiaCarParser (implements CarParser)
+│   │   ├── init.py
+│   │   ├── listing.py
+│   │   ├── detail.py
+│   │   ├── parse.py
+│   │   └── parser.py
 │   │
 │   └── utils/
-│       ├── __init__.py
+│       ├── init.py
 │
 ├── dumps/
 │   └── .gitkeep
@@ -42,61 +46,70 @@
 
 ### 1) Scheduler (APScheduler)
 
-* Працює як “вбудований cron”
-* Запускає задачі у заданий час:
-  * **scrape_job** — щоденний збір даних
-  * **dump_job** — щоденний дамп бази
+1. Працює як “вбудований cron”
+1. Запускає задачі у заданий час:scrape_job — щоденний збір даних
+
+   dump_job — щоденний дамп бази
 
 ### 2) Scraper (збір даних)
 
-#### 2.1 Listing scraper (HTTP, без JS)
+#### 2.1 Listing scraper (HTTP)
 
-* Асинхронно проходить **усі сторінки результатів**
-* Збирає **URL кожного оголошення**
-* Максимально швидкий (httpx + selectolax)
+1. Асинхронно проходить усі сторінки результатів
+1. Збирає URL кожного оголошення
+1. Максимально швидкий (httpx + selectolax)
 
 #### 2.2 Detail scraper (Playwright)
 
-* Заходить у **кожну карточку авто**
-* Збирає  **всі обовʼязкові поля** :
-  * title, price_usd
-  * odometer (нормалізація “тис.” → число)
-  * username
-  * phone_number (через JS-клік)
-  * image_url, images_count
-  * car_number, car_vin
-* Працює асинхронно, **один браузер на весь run**
+1. Заходить у кожну карточку авто
+1. Збирає  всі обовʼязкові поля :
+   1. title, price_usd
+   1. odometer (нормалізація “тис.” → число)
+   1. username
+   1. phone_number (через JS-клік)
+   1. image_url, images_count
+   1. car_number, car_vin
+1. Працює асинхронно, один браузер на весь run
 
 ### 3) Parser
 
-* Інкапсулює логіку парсингу однієї карточки
-* Передається у `DataBroker`
-* Повертає **нормалізований словник даних**
+1. Інкапсулює логіку парсингу однієї карточки
+2. Передається у DataBrocker
+3. Повертає нормалізований словник даних
 
 ### 4) DataBroker (PostgreSQL)
 
-* Єдиний шар доступу до БД
-* Реалізує:
-  * **створення / оновлення записів** (UPSERT по `url`)
-  * **видалення старих записів** за `datetime_found`
-  * **створення дампу БД** (`pg_dump`)
-* Гарантує **відсутність дублів**
-* Не знає нічого про HTML або сайт
+1. Єдиний шар доступу до БД
+1. Реалізує:
+1. 1. створення / оновлення записів
+   2. видалення старих записів
+   3. створення дампу БД
+1. Гарантує відсутність дублів
+1. Не знає нічого про HTML або сайт
 
 ### 5) База даних (PostgreSQL)
 
-* Таблиця `cars`
-* Унікальність по `url`
-* `datetime_found` — час фіксації запису
-* Асинхронна робота через SQLAlchemy + asyncpg
+    Краще переробити потім як мінімум до 3 нормальної форми
+
+| Поля бази даних:                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------ |
+| url (рядок)                                                                                                   |
+| title (рядок)                                                                                                 |
+| price_usd (число)                                                                                             |
+| odometer (число, потрібно перевести 95 тис. у 95000 і записати як число) |
+| username (рядок)                                                                                              |
+| phone_number (число, приклад структури: 38063……..)                                          |
+| image_url (рядок)                                                                                             |
+| images_count (число)                                                                                          |
+| car_number (рядок)                                                                                            |
+| car_vin (рядок)                                                                                               |
+| datetime_found (дата збереження в базу                                                          |
 
 ### 6) Логування
 
-
 Структуровані JSON-логи (structlog)
 
-
-Кожна дія логуються через декоратор `@get_log`:
+Кожна дія логуються через декоратор get_logh
 
 * 1. start
   2. success (з тривалістю)
@@ -110,21 +123,22 @@
 
 ## Повний цикл роботи (1 день)
 
-1. Scheduler запускає `scrape_job`
+1. Scheduler запускає scrape_job
 2. Збираються всі URL оголошень
 3. Для кожного URL:
-   * парсер витягує дані
-   * DataBroker робить UPSERT у БД
+   1. парсер витягує дані
+   2. DataBroker робить UPSERT у БД
 4. Видаляються записи старші за N днів
-5. У визначений час запускається `dump_job`
+5. У визначений час запускається dump
 6. Створюється стиснений дамп PostgreSQL
 
+# Інструкція для запуску застосунку десктопі (для Windows )  :
 
-# Інструкція для запуску застосунку :
+Вимоги : встановлений Docker Desktop , встановлений WSL ,  в біосі виставлений дорступ для віртуалізації 
 
 1) cp .env.example .env
 2) Запустити Docker engine
-   1)_=Для PowerShell (запустити як адміністратор ):
+   1)Для PowerShell (запустити як адміністратор ):
    Get-Service "com.docker.service"
    Start-Service "com.docker.service"
    Get-Service "com.docker.service"
